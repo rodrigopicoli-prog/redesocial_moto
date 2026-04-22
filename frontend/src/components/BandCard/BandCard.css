@@ -1,0 +1,66 @@
+.band-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+}
+
+.band-card-photo {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+.band-card-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.band-card:hover .band-card-photo img {
+  transform: scale(1.04);
+}
+
+.band-card-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1a1a1a, #212121);
+  font-size: 40px;
+  opacity: 0.4;
+}
+
+.band-card-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.band-card-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.band-card-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.band-card-location {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.band-card-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-top: 4px;
+}

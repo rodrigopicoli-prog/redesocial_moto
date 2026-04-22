@@ -1,0 +1,39 @@
+.band-detail-cover {
+  position: relative;
+  height: 380px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+.band-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+.band-detail-cover-empty {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  font-size: 80px; opacity: 0.2; background: linear-gradient(135deg, #141414, #1a1a1a);
+}
+.band-detail-cover-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(13,13,13,0.9) 0%, transparent 60%);
+}
+.band-detail-content { padding-top: 40px; padding-bottom: 80px; }
+.band-detail-main { max-width: 680px; }
+.mb { margin-bottom: 12px; }
+.band-detail-name {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+.band-detail-info {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 20px 24px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  margin-bottom: 32px;
+}
+.band-detail-info-item { display: flex; gap: 12px; align-items: center; font-size: 15px; color: var(--text-secondary); }
+.band-detail-info-item a { color: var(--accent); }
+.band-detail-info-item a:hover { text-decoration: underline; }
+.band-detail-desc { margin-bottom: 32px; }
+.band-detail-desc h3 { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px; }
+.band-detail-desc p { color: var(--text-secondary); font-size: 15px; line-height: 1.8; white-space: pre-wrap; }
+.band-detail-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 600px) { .band-detail-cover { height: 220px; } }

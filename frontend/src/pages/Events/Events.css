@@ -1,0 +1,29 @@
+.events-header {
+  margin-bottom: 28px;
+}
+
+.events-filters {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+  align-items: center;
+}
+
+.events-filters .form-input {
+  width: auto;
+  min-width: 180px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 48px;
+}
+
+.pagination-info {
+  font-size: 14px;
+  color: var(--text-muted);
+}

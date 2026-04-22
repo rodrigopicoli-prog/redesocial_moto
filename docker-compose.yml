@@ -1,0 +1,87 @@
+version: '3.9'
+
+# ============================================================
+# MotoRede — Docker Compose
+# Isolado: network própria, volumes próprios, nomes exclusivos
+# ============================================================
+
+networks:
+  redesocial_moto_net:
+    name: redesocial_moto_net
+    driver: bridge
+
+volumes:
+  redesocial_moto_pg_data:
+    name: redesocial_moto_pg_data
+  redesocial_moto_uploads:
+    name: redesocial_moto_uploads
+
+services:
+
+  # ---- Banco de dados PostgreSQL ----
+  redesocial_moto_db:
+    image: postgres:16-alpine
+    container_name: redesocial_moto_db
+    restart: unless-stopped
+    networks:
+      - redesocial_moto_net
+    ports:
+      - "5437:5432"
+    volumes:
+      - redesocial_moto_pg_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-redesocial_moto}
+      POSTGRES_USER: ${POSTGRES_USER:-moto_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-moto_user} -d ${POSTGRES_DB:-redesocial_moto}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---- Backend Node.js ----
+  redesocial_moto_backend:
+    image: redesocial_moto_backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: redesocial_moto_backend
+    restart: unless-stopped
+    networks:
+      - redesocial_moto_net
+    ports:
+      - "4107:4107"
+    volumes:
+      - redesocial_moto_uploads:/app/uploads
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4107
+      DB_HOST: redesocial_moto_db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-redesocial_moto}
+      DB_USER: ${DB_USER:-moto_user}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      FRONTEND_URL: ${FRONTEND_URL}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
+    depends_on:
+      redesocial_moto_db:
+        condition: service_healthy
+
+  # ---- Frontend React (Nginx) ----
+  redesocial_moto_frontend:
+    image: redesocial_moto_frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: redesocial_moto_frontend
+    restart: unless-stopped
+    networks:
+      - redesocial_moto_net
+    ports:
+      - "3107:80"
+    depends_on:
+      - redesocial_moto_backend

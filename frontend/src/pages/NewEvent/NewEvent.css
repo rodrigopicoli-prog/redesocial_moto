@@ -1,0 +1,9 @@
+.new-event-wrap { max-width: 780px; }
+.new-event-form { display: flex; flex-direction: column; }
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.new-event-actions { display: flex; gap: 12px; margin-top: 8px; }
+
+@media (max-width: 600px) {
+  .form-row-2, .form-row-3 { grid-template-columns: 1fr; }
+}
