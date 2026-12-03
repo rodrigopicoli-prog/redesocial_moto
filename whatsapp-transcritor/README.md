@@ -21,7 +21,9 @@ Mostra, em cada conversa da lista lateral, etiquetas coloridas com as **listas d
 O WhatsApp Web não informa isso na tela, então a extensão aprende:
 1. No WhatsApp, filtre por uma lista (ex.: "Pedra bonita").
 2. Clique no botão **🏷️ Ler lista** que aparece no pé da coluna de conversas — ela rola a lista inteira e guarda quem está nela.
-3. Repita para cada lista. Quando mudar alguém de lista, leia aquela lista de novo.
+3. Repita para cada lista (só na primeira vez).
+
+Depois disso é automático: ao usar **Mudar lista** no menu de uma conversa, a etiqueta aparece quando você marca a lista e some quando desmarca.
 
 Só de navegar com um filtro de lista ativo a extensão já vai acrescentando as conversas que aparecem. No popup dá para desligar as etiquetas ou apagar o que foi lido. As conversas são identificadas pelo nome exibido.
 

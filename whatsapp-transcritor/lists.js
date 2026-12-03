@@ -179,6 +179,78 @@
     }
   }
 
+  // ---------- acompanhar "Mudar lista" ----------
+  // Sabe de qual conversa é o menu (última linha clicada na coluna, ou a conversa aberta)
+  // e, ao clicar numa lista do submenu, marca/desmarca conforme o ✓ que ela tinha antes.
+  const NEW_LIST_RE = /nova lista|new list/i;
+  const MAIN_MENU_RE = /^(mudar lista|change list|arquivar|desarquivar|reativar|silenciar|desativar notifica|fixar|desafixar|marcar como|adicionar aos favoritos|remover dos favoritos|bloquear|desbloquear|limpar conversa|apagar conversa|denunciar|sair do grupo|dados d|archive|unarchive|mute|unmute|pin|unpin|mark as|add to favo|remove from favo|block|unblock|clear chat|delete chat|report|exit group)/i;
+  let menuChat = null; // { name, at }
+  let pressed = null;  // { item, list, wasChecked, chat }
+
+  function openChatName() {
+    const main = document.querySelector("#main") || document.querySelector('[data-testid="conversation-panel-wrapper"]');
+    const h = main && main.querySelector("header");
+    if (!h) return null;
+    const t = h.querySelector("span[title]") || h.querySelector('span[dir="auto"]');
+    return t ? (t.getAttribute("title") || t.textContent).trim() : null;
+  }
+
+  function rememberRow(e) {
+    const pane = chatPane();
+    if (!pane || !e.target.closest || !pane.contains(e.target)) return;
+    const row = e.target.closest('[role="listitem"],[role="row"]');
+    const n = row && chatName(row);
+    if (n) menuChat = { name: n, at: Date.now() };
+  }
+  document.addEventListener("pointerdown", rememberRow, true);
+  document.addEventListener("contextmenu", rememberRow, true);
+
+  function listMenuItem(target) {
+    if (!target.closest) return null;
+    let item = target.closest('[role^="menuitem"],[role="option"],li,[role="button"],button');
+    if (!item) return null;
+    // Container do submenu = ancestral que tem "Nova lista".
+    let box = item.parentElement;
+    for (let i = 0; i < 8 && box; i++, box = box.parentElement) {
+      if (NEW_LIST_RE.test(box.textContent) && box.textContent.length < 1500) break;
+    }
+    if (!box || box === document.body) return null;
+    const label = item.textContent.trim();
+    if (!label || label.length > 60 || NEW_LIST_RE.test(label) || MAIN_MENU_RE.test(label)) return null;
+    const siblings = [...box.querySelectorAll('[role^="menuitem"],[role="option"],li,[role="button"],button')]
+      .filter((x) => x.textContent.trim() && x.textContent.trim().length <= 60);
+    return { item, label, siblings };
+  }
+
+  function isChecked(item, siblings) {
+    if (item.getAttribute("aria-checked") === "true" || item.getAttribute("aria-selected") === "true") return true;
+    if (item.querySelector('[aria-checked="true"],[data-icon*="check"]')) return true;
+    // O ✓ é um ícone: marcado = tem ícone que as outras listas não têm.
+    const withIcon = siblings.filter((x) => x.querySelector("svg,img,[data-icon]")).length;
+    return !!item.querySelector("svg,img,[data-icon]") && withIcon < siblings.length - 1;
+  }
+
+  document.addEventListener("pointerdown", (e) => {
+    const m = listMenuItem(e.target);
+    if (!m) { pressed = null; return; }
+    let chat = menuChat && Date.now() - menuChat.at < 60000 ? menuChat.name : null;
+    if (!chat) chat = openChatName();
+    pressed = { item: m.item, list: m.label, wasChecked: isChecked(m.item, m.siblings), chat };
+  }, true);
+
+  document.addEventListener("click", (e) => {
+    if (!pressed || !e.target.closest || !pressed.item.contains(e.target)) return;
+    const { list, wasChecked, chat } = pressed;
+    pressed = null;
+    if (!chat) { console.debug("[Transcritor/listas] menu de lista sem conversa identificada"); return; }
+    const set = new Set(lists[list] || []);
+    if (wasChecked) set.delete(chat); else set.add(chat);
+    lists[list] = [...set];
+    chrome.storage.local.set({ wtLists: lists });
+    console.debug("[Transcritor/listas]", wasChecked ? "removido de" : "adicionado a", list + ":", chat);
+    renderTags();
+  }, true);
+
   // ---------- mostrar etiquetas ----------
   function color(name) {
     let h = 0;
