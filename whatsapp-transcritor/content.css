@@ -1,0 +1,14 @@
+.wt-box { margin: 6px 4px 2px; font-size: 13.5px; line-height: 1.4; max-width: 420px; }
+.wt-actions { display: flex; gap: 6px; }
+.wt-btn, .wt-copy {
+  border: 1px solid rgba(0,0,0,.15); background: rgba(255,255,255,.85); color: #075e54;
+  border-radius: 12px; padding: 3px 10px; font-size: 12px; cursor: pointer;
+}
+.wt-btn:hover, .wt-copy:hover { background: #fff; }
+.wt-btn:disabled { opacity: .6; cursor: wait; }
+.wt-text {
+  margin-top: 6px; padding: 6px 8px; border-left: 3px solid #25d366;
+  background: rgba(0,0,0,.04); border-radius: 4px; white-space: pre-wrap; user-select: text;
+  color: inherit;
+}
+.wt-box[data-state="error"] .wt-text { border-left-color: #e53935; }

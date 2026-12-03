@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Transcritor de Áudios do WhatsApp</title>
+<style>
+  body { font: 14px system-ui, sans-serif; width: 340px; margin: 0; padding: 16px; color: #1f2c34; }
+  h1 { font-size: 16px; margin: 0 0 12px; color: #075e54; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type=text], input[type=password], select { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .row label { margin: 0; font-weight: 400; }
+  button { margin-top: 14px; width: 100%; padding: 8px; border: 0; border-radius: 6px; background: #25d366; color: #fff; font-weight: 600; cursor: pointer; }
+  small { color: #667781; display: block; margin-top: 4px; }
+  #status { margin-top: 8px; color: #075e54; min-height: 1em; }
+</style>
+</head>
+<body>
+  <h1>🎙️ Transcritor de Áudios</h1>
+
+  <label for="provider">Serviço de transcrição</label>
+  <select id="provider">
+    <option value="groq">Groq (Whisper) — rápido, tem plano gratuito</option>
+    <option value="openai">OpenAI</option>
+  </select>
+
+  <label for="apiKey">Chave de API</label>
+  <input id="apiKey" type="password" placeholder="Cole sua chave aqui" autocomplete="off">
+  <small id="keyHelp"></small>
+
+  <label for="model">Modelo (opcional)</label>
+  <input id="model" type="text" placeholder="">
+
+  <label for="language">Idioma dos áudios</label>
+  <input id="language" type="text" placeholder="pt">
+
+  <div class="row">
+    <input id="auto" type="checkbox">
+    <label for="auto">Transcrever automaticamente quando eu tocar um áudio</label>
+  </div>
+
+  <button id="save">Salvar</button>
+  <div id="status"></div>
+  <script src="options.js"></script>
+</body>
+</html>
