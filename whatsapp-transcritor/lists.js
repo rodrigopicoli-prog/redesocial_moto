@@ -6,6 +6,7 @@
     "contatos", "all", "unread", "favorites", "favourites", "groups", "communities", "contacts"];
   const PALETTE = ["#25a35a", "#2e86de", "#e67e22", "#8e44ad", "#c0392b", "#16a085", "#d35400", "#2c3e50", "#b7950b", "#e84393"];
 
+  const MAIN_MENU_RE = /^(mudar lista|change list|arquivar|desarquivar|reativar|silenciar|desativar notifica|fixar|desafixar|marcar como|adicionar aos favoritos|remover dos favoritos|bloquear|desbloquear|limpar conversa|apagar conversa|denunciar|sair do grupo|dados|archive|unarchive|mute|unmute|pin|unpin|mark as|add to favo|remove from favo|block|unblock|clear chat|delete chat|report|exit group)\b/i;
   let lists = {}; // nome da lista -> [nomes das conversas]
   let show = true;
   let reading = false;
@@ -13,6 +14,7 @@
   chrome.storage.local.get(["wtLists", "wtShowTags"], (r) => {
     lists = r.wtLists || {};
     show = r.wtShowTags !== false;
+    cleanLists();
     tick();
   });
   chrome.storage.onChanged.addListener((c, area) => {
@@ -62,6 +64,21 @@
 
   const isBuiltin = (label) => BUILTIN.some((b) => label.toLowerCase().startsWith(b));
 
+  // Nome de lista válido (não é ícone, botão do menu ou filtro padrão).
+  function validListName(n) {
+    return !!n && n.length <= 60 && !/^ic-|^wds-|expand-more|^[a-z]+(-[a-z]+)+$/.test(n) &&
+      !/^(nova lista|new list|criar lista|create list|mudar lista|change list|cancelar|cancel|salvar|save|ok)$/i.test(n) &&
+      !isBuiltin(n) && !MAIN_MENU_RE.test(n);
+  }
+
+  function cleanLists() {
+    let changed = false;
+    for (const k of Object.keys(lists)) {
+      if (!validListName(k)) { delete lists[k]; changed = true; }
+    }
+    if (changed) chrome.storage.local.set({ wtLists: lists });
+  }
+
   function filterChips() {
     const all = [...document.querySelectorAll('button,[role="tab"],[role="button"]')];
     const tudo = all.find((b) => /^(tudo|all)$/i.test(b.textContent.trim()));
@@ -108,7 +125,7 @@
       );
       label = sel && sel.textContent.trim();
     }
-    return label && !isBuiltin(label) ? label : null;
+    return validListName(label) ? label : null;
   }
 
   // ---------- aprender ----------
@@ -182,8 +199,9 @@
   // ---------- acompanhar "Mudar lista" ----------
   // Sabe de qual conversa é o menu (última linha clicada na coluna, ou a conversa aberta)
   // e, ao clicar numa lista do submenu, marca/desmarca conforme o ✓ que ela tinha antes.
-  const NEW_LIST_RE = /nova lista|new list/i;
-  const MAIN_MENU_RE = /^(mudar lista|change list|arquivar|desarquivar|reativar|silenciar|desativar notifica|fixar|desafixar|marcar como|adicionar aos favoritos|remover dos favoritos|bloquear|desbloquear|limpar conversa|apagar conversa|denunciar|sair do grupo|dados d|archive|unarchive|mute|unmute|pin|unpin|mark as|add to favo|remove from favo|block|unblock|clear chat|delete chat|report|exit group)/i;
+  const NEW_LIST_RE = /nova lista|new list|criar lista|create list/i;
+  const CHANGE_LIST_RE = /^(mudar lista|change list|alterar lista|adicionar à lista|adicionar a lista|add to list)/i;
+  let changeListAt = 0; // quando o usuário abriu/passou por "Mudar lista"
   let menuChat = null; // { name, at }
   let pressed = null;  // { item, list, wasChecked, chat }
 
@@ -203,10 +221,26 @@
     if (n) menuChat = { name: n, at: Date.now() };
   }
   document.addEventListener("pointerdown", rememberRow, true);
+
+  function touchesChangeList(e) {
+    let el = e.target;
+    for (let i = 0; i < 5 && el && el !== document.body; i++, el = el.parentElement) {
+      const t = (el.textContent || "").trim();
+      if (t.length > 40) break;
+      if (CHANGE_LIST_RE.test(t)) { changeListAt = Date.now(); return; }
+    }
+  }
+  document.addEventListener("pointerover", touchesChangeList, true);
+  document.addEventListener("pointerdown", touchesChangeList, true);
   document.addEventListener("contextmenu", rememberRow, true);
 
   function listMenuItem(target) {
     if (!target.closest) return null;
+    // Só vale logo depois de abrir "Mudar lista", e nunca na coluna de conversas ou na barra de filtros.
+    if (Date.now() - changeListAt > 30000) return null;
+    const pane = chatPane();
+    if (pane && pane.contains(target)) return null;
+    if (filterChips().some((c) => c.contains(target) || target.contains(c))) return null;
     let item = target.closest('[role^="menuitem"],[role="option"],li,[role="button"],button');
     if (!item) return null;
     // Container do submenu = ancestral que tem "Nova lista".
@@ -216,7 +250,7 @@
     }
     if (!box || box === document.body) return null;
     const label = item.textContent.trim();
-    if (!label || label.length > 60 || NEW_LIST_RE.test(label) || MAIN_MENU_RE.test(label)) return null;
+    if (!validListName(label)) return null;
     const siblings = [...box.querySelectorAll('[role^="menuitem"],[role="option"],li,[role="button"],button')]
       .filter((x) => x.textContent.trim() && x.textContent.trim().length <= 60);
     return { item, label, siblings };
