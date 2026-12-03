@@ -36,3 +36,23 @@ $("save").addEventListener("click", () => {
     }
   );
 });
+
+function showLists() {
+  chrome.storage.local.get(["wtLists", "wtShowTags"], (r) => {
+    $("showTags").checked = r.wtShowTags !== false;
+    const l = r.wtLists || {};
+    const names = Object.keys(l).sort();
+    $("lists").innerHTML = "";
+    if (!names.length) $("lists").innerHTML = "<li><small>Nenhuma lista lida ainda.</small></li>";
+    names.forEach((n) => {
+      const li = document.createElement("li");
+      li.textContent = n + " — " + l[n].length + " conversas";
+      $("lists").appendChild(li);
+    });
+  });
+}
+showLists();
+$("showTags").addEventListener("change", () => chrome.storage.local.set({ wtShowTags: $("showTags").checked }));
+$("clearLists").addEventListener("click", () => {
+  if (confirm("Apagar todas as listas lidas?")) chrome.storage.local.set({ wtLists: {} }, showLists);
+});

@@ -15,6 +15,16 @@ Coloca um botão **📝 Transcrever** embaixo de cada áudio recebido no WhatsAp
 - Opção **Transcrever automaticamente**: ao tocar um áudio recebido, ele já é transcrito.
 - As transcrições ficam salvas no navegador; ao reabrir a conversa elas aparecem de novo.
 
+## Etiquetas de listas
+Mostra, em cada conversa da lista lateral, etiquetas coloridas com as **listas do WhatsApp** a que ela pertence.
+
+O WhatsApp Web não informa isso na tela, então a extensão aprende:
+1. No WhatsApp, filtre por uma lista (ex.: "Pedra bonita").
+2. Clique no botão **🏷️ Ler lista** que aparece no pé da coluna de conversas — ela rola a lista inteira e guarda quem está nela.
+3. Repita para cada lista. Quando mudar alguém de lista, leia aquela lista de novo.
+
+Só de navegar com um filtro de lista ativo a extensão já vai acrescentando as conversas que aparecem. No popup dá para desligar as etiquetas ou apagar o que foi lido. As conversas são identificadas pelo nome exibido.
+
 ## Como funciona
 - `page-hook.js` (contexto da página): intercepta o áudio já descriptografado que o WhatsApp Web toca.
 - `content.js`: encontra os áudios recebidos (`.message-in`), injeta o botão e exibe o texto.

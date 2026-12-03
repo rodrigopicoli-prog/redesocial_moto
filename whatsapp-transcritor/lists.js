@@ -1,0 +1,197 @@
+// Etiquetas das listas do WhatsApp na lista de conversas.
+// O WhatsApp Web não mostra a que listas cada conversa pertence, então a extensão aprende:
+// com um filtro de lista ativo, guarda quem aparece nele (botão "Ler lista" faz a leitura completa).
+(() => {
+  const BUILTIN = ["tudo", "todas", "não lidas", "nao lidas", "favoritas", "grupos", "comunidades",
+    "contatos", "all", "unread", "favorites", "favourites", "groups", "communities", "contacts"];
+  const PALETTE = ["#25a35a", "#2e86de", "#e67e22", "#8e44ad", "#c0392b", "#16a085", "#d35400", "#2c3e50", "#b7950b", "#e84393"];
+
+  let lists = {}; // nome da lista -> [nomes das conversas]
+  let show = true;
+  let reading = false;
+
+  chrome.storage.local.get(["wtLists", "wtShowTags"], (r) => {
+    lists = r.wtLists || {};
+    show = r.wtShowTags !== false;
+    tick();
+  });
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area !== "local") return;
+    if (c.wtLists) lists = c.wtLists.newValue || {};
+    if (c.wtShowTags) show = c.wtShowTags.newValue !== false;
+    if (c.wtLists || c.wtShowTags) renderTags();
+  });
+
+  let saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => chrome.storage.local.set({ wtLists: lists }), 500);
+  }
+
+  // ---------- localizar elementos ----------
+  function chatPane() {
+    return (
+      document.querySelector("#pane-side") ||
+      [...document.querySelectorAll("[aria-label]")].find((e) => /lista de conversas|chat list/i.test(e.getAttribute("aria-label")))
+    );
+  }
+
+  function scroller(pane) {
+    let el = pane;
+    while (el && el !== document.body) {
+      if (el.scrollHeight > el.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+      el = el.parentElement;
+    }
+    return [...pane.querySelectorAll("*")].find(
+      (e) => e.scrollHeight > e.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(e).overflowY)
+    ) || pane;
+  }
+
+  function rows(pane) {
+    let r = pane.querySelectorAll('[role="listitem"]');
+    if (!r.length) r = pane.querySelectorAll('[role="row"]');
+    return [...r];
+  }
+
+  function chatName(row) {
+    const t = row.querySelector("span[title]");
+    if (t && t.getAttribute("title").trim()) return t.getAttribute("title").trim();
+    const d = row.querySelector('span[dir="auto"]');
+    return d ? d.textContent.trim() : null;
+  }
+
+  const isBuiltin = (label) => BUILTIN.some((b) => label.toLowerCase().startsWith(b));
+
+  function filterChips() {
+    const all = [...document.querySelectorAll('button,[role="tab"],[role="button"]')];
+    const tudo = all.find((b) => /^(tudo|all)$/i.test(b.textContent.trim()));
+    if (!tudo) return [];
+    const bar = tudo.closest('[role="tablist"]') || tudo.parentElement?.parentElement || tudo.parentElement;
+    return [...bar.querySelectorAll('button,[role="tab"],[role="button"]')].filter((b) => b.textContent.trim());
+  }
+
+  function activeList() {
+    const sel = filterChips().find((b) =>
+      ["aria-selected", "aria-pressed", "aria-checked"].some((a) => b.getAttribute(a) === "true")
+    );
+    const label = sel && sel.textContent.trim();
+    return label && !isBuiltin(label) ? label : null;
+  }
+
+  // ---------- aprender ----------
+  let current = null, since = 0;
+  function learnVisible() {
+    const name = activeList();
+    if (name !== current) { current = name; since = Date.now(); if (name) setTimeout(tick, 1600); }
+    updateReadButton(name);
+    if (!name || reading || Date.now() - since < 1500) return;
+    const pane = chatPane();
+    if (!pane) return;
+    const set = new Set(lists[name] || []);
+    const before = set.size;
+    rows(pane).forEach((r) => { const n = chatName(r); if (n) set.add(n); });
+    if (set.size !== before) { lists[name] = [...set]; save(); }
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function readFullList(name, btn) {
+    const pane = chatPane();
+    if (!pane) return;
+    const sc = scroller(pane);
+    reading = true;
+    const found = new Set();
+    sc.scrollTop = 0;
+    await sleep(600);
+    let stuck = 0, last = -1;
+    while (stuck < 3) {
+      rows(pane).forEach((r) => { const n = chatName(r); if (n) found.add(n); });
+      btn.textContent = "Lendo… " + found.size + " conversas";
+      sc.scrollTop += Math.max(200, sc.clientHeight * 0.7);
+      await sleep(450);
+      if (sc.scrollTop === last) stuck++; else stuck = 0;
+      last = sc.scrollTop;
+    }
+    rows(pane).forEach((r) => { const n = chatName(r); if (n) found.add(n); });
+    sc.scrollTop = 0;
+    lists[name] = [...found];
+    chrome.storage.local.set({ wtLists: lists });
+    reading = false;
+    btn.textContent = "✓ " + found.size + " conversas em \"" + name + "\"";
+    setTimeout(() => updateReadButton(activeList(), true), 2500);
+  }
+
+  let readBtn = null;
+  function updateReadButton(name, force) {
+    if (!readBtn) {
+      readBtn = document.createElement("button");
+      readBtn.className = "wt-read-list";
+      readBtn.addEventListener("click", () => {
+        const n = activeList();
+        if (n && !reading) readFullList(n, readBtn);
+      });
+      document.body.appendChild(readBtn);
+    }
+    if (!name) { readBtn.hidden = true; return; }
+    const pane = chatPane();
+    if (pane) {
+      const r = pane.getBoundingClientRect();
+      readBtn.style.left = r.left + r.width / 2 + "px";
+      readBtn.style.top = Math.max(r.bottom - 56, r.top) + "px";
+    }
+    readBtn.hidden = false;
+    if (!reading && (force || readBtn.dataset.list !== name)) {
+      readBtn.dataset.list = name;
+      readBtn.textContent = "🏷️ Ler lista \"" + name + "\" (" + (lists[name] || []).length + ")";
+    }
+  }
+
+  // ---------- mostrar etiquetas ----------
+  function color(name) {
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return PALETTE[h % PALETTE.length];
+  }
+
+  function renderTags() {
+    const pane = chatPane();
+    if (!pane) return;
+    for (const row of rows(pane)) {
+      const n = chatName(row);
+      const tags = show && n ? Object.keys(lists).filter((l) => (lists[l] || []).includes(n)) : [];
+      const key = tags.join("|");
+      let box = row.querySelector(":scope > .wt-tags");
+      if (box && box.dataset.key === key) continue;
+      if (!tags.length) { if (box) box.remove(); continue; }
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "wt-tags";
+        if (getComputedStyle(row).position === "static") row.style.position = "relative";
+        row.appendChild(box);
+      }
+      box.dataset.key = key;
+      box.replaceChildren(...tags.map((t) => {
+        const s = document.createElement("span");
+        s.className = "wt-tag";
+        s.textContent = t;
+        s.style.background = color(t);
+        return s;
+      }));
+    }
+  }
+
+  let lastLog = "";
+  function tick() {
+    learnVisible();
+    renderTags();
+    const pane = chatPane();
+    const info = "lista ativa: " + activeList() + ", conversas visíveis: " + (pane ? rows(pane).length : "painel não achado") +
+      ", filtros: " + filterChips().map((b) => b.textContent.trim()).join(" / ");
+    if (info !== lastLog) { lastLog = info; console.debug("[Transcritor/listas]", info); }
+  }
+
+  let timer = null;
+  new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(tick, 250); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-selected", "aria-pressed", "aria-checked"] });
+  setInterval(tick, 2000);
+})();
