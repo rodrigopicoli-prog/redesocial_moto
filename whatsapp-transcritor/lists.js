@@ -68,6 +68,7 @@
   function validListName(n) {
     return !!n && n.length <= 60 && !/^ic-|^wds-|expand-more|^[a-z]+(-[a-z]+)+$/.test(n) &&
       !/^(nova lista|new list|criar lista|create list|mudar lista|change list|cancelar|cancel|salvar|save|ok)$/i.test(n) &&
+      !/transcrev|transcri|copiar|copiado|📝|↻/i.test(n) &&
       !isBuiltin(n) && !MAIN_MENU_RE.test(n);
   }
 
@@ -203,7 +204,6 @@
   const CHANGE_LIST_RE = /^(mudar lista|change list|alterar lista|adicionar à lista|adicionar a lista|add to list)/i;
   let changeListAt = 0; // quando o usuário abriu/passou por "Mudar lista"
   let menuChat = null; // { name, at }
-  let pressed = null;  // { item, list, wasChecked, chat }
 
   function openChatName() {
     const main = document.querySelector("#main") || document.querySelector('[data-testid="conversation-panel-wrapper"]');
@@ -238,6 +238,7 @@
     if (!target.closest) return null;
     // Só vale logo depois de abrir "Mudar lista", e nunca na coluna de conversas ou na barra de filtros.
     if (Date.now() - changeListAt > 30000) return null;
+    if (target.closest(".wt-box,.wt-tags,.wt-read-list,#main,footer,header")) return null;
     const pane = chatPane();
     if (pane && pane.contains(target)) return null;
     if (filterChips().some((c) => c.contains(target) || target.contains(c))) return null;
@@ -265,23 +266,22 @@
   }
 
   document.addEventListener("pointerdown", (e) => {
+    if (Date.now() - changeListAt > 30000) return;
     const m = listMenuItem(e.target);
-    if (!m) { pressed = null; return; }
+    if (!m) {
+      console.log("[Transcritor/listas] clique após 'Mudar lista' não reconhecido como lista:",
+        (e.target.textContent || "").trim().slice(0, 40));
+      return;
+    }
     let chat = menuChat && Date.now() - menuChat.at < 60000 ? menuChat.name : null;
     if (!chat) chat = openChatName();
-    pressed = { item: m.item, list: m.label, wasChecked: isChecked(m.item, m.siblings), chat };
-  }, true);
-
-  document.addEventListener("click", (e) => {
-    if (!pressed || !e.target.closest || !pressed.item.contains(e.target)) return;
-    const { list, wasChecked, chat } = pressed;
-    pressed = null;
-    if (!chat) { console.debug("[Transcritor/listas] menu de lista sem conversa identificada"); return; }
-    const set = new Set(lists[list] || []);
+    const wasChecked = isChecked(m.item, m.siblings);
+    if (!chat) { console.log("[Transcritor/listas] lista", m.label, "clicada, mas não identifiquei a conversa"); return; }
+    const set = new Set(lists[m.label] || []);
     if (wasChecked) set.delete(chat); else set.add(chat);
-    lists[list] = [...set];
+    lists[m.label] = [...set];
     chrome.storage.local.set({ wtLists: lists });
-    console.debug("[Transcritor/listas]", wasChecked ? "removido de" : "adicionado a", list + ":", chat);
+    console.log("[Transcritor/listas]", wasChecked ? "removido de" : "adicionado a", m.label + ":", chat);
     renderTags();
   }, true);
 
