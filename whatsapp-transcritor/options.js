@@ -11,7 +11,7 @@ function refresh() {
   $("keyHelp").textContent = HELP[p];
 }
 
-chrome.storage.local.get(["provider", "apiKey", "model", "language", "auto"], (s) => {
+chrome.storage.sync.get(["provider", "apiKey", "model", "language", "auto"], (s) => {
   $("provider").value = s.provider || "groq";
   $("apiKey").value = s.apiKey || "";
   $("model").value = s.model || "";
@@ -23,7 +23,7 @@ chrome.storage.local.get(["provider", "apiKey", "model", "language", "auto"], (s
 $("provider").addEventListener("change", refresh);
 
 $("save").addEventListener("click", () => {
-  chrome.storage.local.set(
+  chrome.storage.sync.set(
     {
       provider: $("provider").value,
       apiKey: $("apiKey").value.trim(),

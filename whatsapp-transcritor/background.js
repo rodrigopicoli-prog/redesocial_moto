@@ -18,7 +18,7 @@ function fromBase64(b64) {
 }
 
 async function transcribe({ audio, mime }) {
-  const s = await chrome.storage.local.get(["provider", "apiKey", "model", "language"]);
+  const s = await chrome.storage.sync.get(["provider", "apiKey", "model", "language"]);
   const p = PROVIDERS[s.provider || "groq"];
   if (!s.apiKey) throw new Error("Configure sua chave de API clicando no ícone da extensão.");
 

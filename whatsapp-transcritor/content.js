@@ -51,9 +51,9 @@
   }
 
   let settings = { auto: false };
-  chrome.storage.local.get(["auto"], (s) => Object.assign(settings, s));
-  chrome.storage.onChanged.addListener((c) => {
-    if (c.auto) settings.auto = c.auto.newValue;
+  chrome.storage.sync.get(["auto"], (s) => Object.assign(settings, s));
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area === "sync" && c.auto) settings.auto = c.auto.newValue;
   });
 
   const pending = new Map(); // reqId -> resolve
