@@ -1,17 +1,54 @@
 // Injeta o botão "Transcrever" nos áudios recebidos e mostra o texto na conversa.
 (() => {
-  // Seletores do WhatsApp Web (ajuste aqui se o WhatsApp mudar o layout).
-  const SEL = {
-    incoming: ".message-in",
-    playIcon: [
-      'span[data-icon="audio-play"]',
-      'span[data-icon="ptt-play"]',
-      'span[data-icon="audio-play-small"]',
-      'button[aria-label="Reproduzir mensagem de voz"]',
-      'button[aria-label="Play voice message"]'
-    ].join(","),
-    pauseIcon: 'span[data-icon="audio-pause"],span[data-icon="ptt-pause"]'
-  };
+  // Detecção dos áudios no WhatsApp Web (ajuste aqui se o WhatsApp mudar o layout).
+  // Não depende de classes CSS (que o WhatsApp troca): usa o rótulo acessível do botão de play.
+  const PLAY_SEL = [
+    'button[aria-label]',
+    '[role="button"][aria-label]',
+    'span[data-icon="audio-play"]',
+    'span[data-icon="ptt-play"]',
+    'span[data-icon="audio-play-small"]'
+  ].join(",");
+  const PLAY_RE = /reproduz|play|ouvir|tocar/i;
+  const NOT_PLAY_RE = /v[íi]deo|gif|pausa|pause|chamada|call|status/i;
+
+  function isPlayButton(el) {
+    if (el.matches("span[data-icon]")) return true;
+    const label = el.getAttribute("aria-label") || "";
+    return PLAY_RE.test(label) && !NOT_PLAY_RE.test(label);
+  }
+
+  function findPlayButtons(root) {
+    return [...root.querySelectorAll(PLAY_SEL)]
+      .filter(isPlayButton)
+      .map((el) => (el.matches("span[data-icon]") ? el.closest("button,[role=button]") || el : el))
+      .filter((el) => !el.closest(".wt-box"));
+  }
+
+  // Container da mensagem (linha da conversa).
+  function messageOf(btn) {
+    return (
+      btn.closest("[data-id]") ||
+      btn.closest('[role="row"]') ||
+      btn.closest('[role="listitem"]') ||
+      btn.parentElement?.parentElement?.parentElement?.parentElement ||
+      btn.parentElement
+    );
+  }
+
+  function isOutgoing(msg, anchor) {
+    const id = msgId(msg);
+    if (id && id.startsWith("true_")) return true;
+    if (id && id.startsWith("false_")) return false;
+    if (msg.closest(".message-out") || msg.querySelector(".message-out")) return true;
+    if (msg.closest(".message-in") || msg.querySelector(".message-in")) return false;
+    // Pela posição: balão à direita da linha = enviado por mim.
+    const row = msg.closest('[role="row"]') || msg;
+    const r = row.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    if (r.width > a.width * 1.3) return a.left + a.width / 2 > r.left + r.width / 2;
+    return false;
+  }
 
   let settings = { auto: false };
   chrome.storage.local.get(["auto"], (s) => Object.assign(settings, s));
@@ -42,10 +79,11 @@
   document.addEventListener(
     "click",
     (e) => {
-      const btn = e.target.closest && e.target.closest(SEL.playIcon + ",button,[role=button]");
-      if (!btn || !e.isTrusted) return;
-      const msg = btn.closest(SEL.incoming);
-      if (msg && msg.querySelector(SEL.playIcon)) lastManualPlay = { msg, at: Date.now() };
+      if (!e.isTrusted || !e.target.closest) return;
+      const btn = e.target.closest(PLAY_SEL);
+      if (!btn || btn.closest(".wt-box") || !isPlayButton(btn)) return;
+      const msg = messageOf(btn);
+      if (msg && msg.querySelector(".wt-box")) lastManualPlay = { msg, at: Date.now() };
     },
     true
   );
@@ -56,9 +94,7 @@
   }
 
   function playButtonOf(msg) {
-    const icon = msg.querySelector(SEL.playIcon);
-    if (!icon) return null;
-    return icon.closest("button,[role=button]") || icon;
+    return findPlayButtons(msg)[0] || null;
   }
 
   function anchorOf(msg, playBtn) {
@@ -121,10 +157,14 @@
     }
   }
 
-  function decorate(msg) {
-    if (msg.querySelector(".wt-box")) return;
-    const playBtn = playButtonOf(msg);
-    if (!playBtn) return;
+  function decorate(playBtn) {
+    const msg = messageOf(playBtn);
+    if (!msg || msg.querySelector(".wt-box") || msg.dataset.wtSkip) return false;
+    const anchor = anchorOf(msg, playBtn) || playBtn;
+    if (isOutgoing(msg, anchor)) {
+      msg.dataset.wtSkip = "1";
+      return false;
+    }
 
     const box = document.createElement("div");
     box.className = "wt-box";
@@ -140,8 +180,7 @@
       setTimeout(() => (e.target.textContent = "Copiar"), 1500);
     });
 
-    const anchor = anchorOf(msg, playBtn);
-    if (anchor) anchor.insertAdjacentElement("afterend", box);
+    if (anchor !== playBtn) anchor.insertAdjacentElement("afterend", box);
     else msg.appendChild(box);
     setBox(box, "idle", "");
 
@@ -151,10 +190,19 @@
         if (r["tx:" + id]) setBox(box, "done", r["tx:" + id]);
       });
     }
+    return true;
   }
 
+  let lastLog = "";
   function scan() {
-    document.querySelectorAll(SEL.incoming).forEach(decorate);
+    const btns = findPlayButtons(document);
+    let added = 0;
+    btns.forEach((b) => { if (decorate(b)) added++; });
+    const info = btns.length + " botões de play, " + document.querySelectorAll(".wt-box").length + " com transcrição";
+    if (info !== lastLog) {
+      lastLog = info;
+      console.debug("[Transcritor]", info, btns.map((b) => b.getAttribute("aria-label")));
+    }
   }
 
   let timer = null;
