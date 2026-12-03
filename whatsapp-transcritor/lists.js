@@ -66,15 +66,48 @@
     const all = [...document.querySelectorAll('button,[role="tab"],[role="button"]')];
     const tudo = all.find((b) => /^(tudo|all)$/i.test(b.textContent.trim()));
     if (!tudo) return [];
-    const bar = tudo.closest('[role="tablist"]') || tudo.parentElement?.parentElement || tudo.parentElement;
-    return [...bar.querySelectorAll('button,[role="tab"],[role="button"]')].filter((b) => b.textContent.trim());
+    // Sobe até o container que tem mais de um filtro.
+    let bar = tudo.parentElement;
+    for (let i = 0; i < 6 && bar; i++, bar = bar.parentElement) {
+      const n = bar.querySelectorAll('button,[role="tab"],[role="button"]').length;
+      if (n >= 2 && bar.textContent.length < 600) break;
+    }
+    if (!bar) return [];
+    return [...bar.querySelectorAll('button,[role="tab"],[role="button"]')].filter(
+      (b) => b.textContent.trim() && b.textContent.trim().length < 40
+    );
+  }
+
+  // 1º: o campo de busca vira "Pesquisar em <lista>…" quando há uma lista filtrada.
+  const SEARCH_RE = /(?:pesquisar em|buscar em|search in|search)\s+(.+?)\s*(?:…|\.\.\.)?\s*$/i;
+  function listFromSearch() {
+    const boxes = document.querySelectorAll('input, [contenteditable="true"], [role="textbox"]');
+    for (const b of boxes) {
+      const cands = [
+        b.getAttribute("placeholder"), b.getAttribute("aria-label"),
+        b.getAttribute("aria-placeholder"), b.getAttribute("data-placeholder"), b.getAttribute("title")
+      ];
+      let p = b.parentElement;
+      for (let i = 0; i < 3 && p; i++, p = p.parentElement) {
+        const t = p.textContent.trim();
+        if (t && t.length < 80) cands.push(t);
+      }
+      for (const c of cands) {
+        const m = c && c.trim().match(SEARCH_RE);
+        if (m && !/^(ou|or)\b/i.test(m[1])) return m[1].trim();
+      }
+    }
+    return null;
   }
 
   function activeList() {
-    const sel = filterChips().find((b) =>
-      ["aria-selected", "aria-pressed", "aria-checked"].some((a) => b.getAttribute(a) === "true")
-    );
-    const label = sel && sel.textContent.trim();
+    let label = listFromSearch();
+    if (!label) {
+      const sel = filterChips().find((b) =>
+        ["aria-selected", "aria-pressed", "aria-checked"].some((a) => b.getAttribute(a) === "true")
+      );
+      label = sel && sel.textContent.trim();
+    }
     return label && !isBuiltin(label) ? label : null;
   }
 
